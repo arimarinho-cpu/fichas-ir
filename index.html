@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fichas IR — Sistema de Clientes</title>
+<style>
+:root{color-scheme:light;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',sans-serif;font-size:14px;background:#f0f2f5;color:#222;}
+
+/* ── LOGIN ─────────────────────────────── */
+.login-overlay{position:fixed;inset:0;background:linear-gradient(135deg,#1a2744 0%,#2d3f6d 100%);display:flex;align-items:center;justify-content:center;z-index:9999;}
+.login-box{background:#fff;border-radius:16px;padding:36px 40px;width:360px;max-width:95vw;box-shadow:0 20px 60px rgba(0,0,0,.3);}
+.login-logo{font-size:28px;text-align:center;margin-bottom:6px;}
+.login-title{font-size:17px;font-weight:700;color:#1a2744;text-align:center;margin-bottom:4px;}
+.login-sub{font-size:12px;color:#999;text-align:center;margin-bottom:24px;}
+.login-erro{color:#dc3545;font-size:12px;margin-bottom:10px;padding:8px 12px;background:#fff0f0;border-radius:6px;display:none;}
+
+/* ── LOADING ───────────────────────────── */
+.loading-overlay{position:fixed;inset:0;background:rgba(255,255,255,.7);display:flex;align-items:center;justify-content:center;z-index:8000;display:none;}
+.spinner{width:40px;height:40px;border:4px solid #dde;border-top-color:#1a2744;border-radius:50%;animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ── APP LAYOUT ────────────────────────── */
+.app{display:flex;min-height:100vh;}
+.sidebar{width:230px;background:#1a2744;color:#fff;padding:20px 16px;flex-shrink:0;display:flex;flex-direction:column;}
+.main{flex:1;padding:24px;overflow-y:auto;max-height:100vh;}
+.logo{font-size:17px;font-weight:700;color:#fff;margin-bottom:4px;}
+.logo-sub{font-size:10px;color:#7a90c0;margin-bottom:28px;line-height:1.4;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;cursor:pointer;color:#99aacc;font-size:13px;margin-bottom:3px;user-select:none;}
+.nav-item:hover,.nav-item.active{background:#2d3f6d;color:#fff;}
+.nav-item svg{width:17px;height:17px;flex-shrink:0;}
+.sidebar-user{margin-top:auto;padding-top:14px;border-top:1px solid #2d3f6d;font-size:11px;color:#7a90c0;}
+.sidebar-user strong{display:block;color:#aab;margin-bottom:6px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+/* ── COMPONENTS ────────────────────────── */
+.card{background:#fff;border-radius:12px;padding:20px;box-shadow:0 1px 4px rgba(0,0,0,.08);margin-bottom:16px;}
+.btn{padding:8px 16px;border-radius:8px;border:none;cursor:pointer;font-size:13px;font-family:'Segoe UI';font-weight:600;transition:opacity .15s;}
+.btn:hover{opacity:.85;}
+.btn-primary{background:#1a2744;color:#fff;}
+.btn-danger{background:#dc3545;color:#fff;}
+.btn-outline{background:transparent;border:1px solid #ccc;color:#555;}
+.btn-sm{padding:5px 10px;font-size:12px;}
+.form-group{margin-bottom:14px;}
+.form-group label{display:block;font-size:11px;font-weight:700;color:#666;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;}
+.form-control{width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:7px;font-size:13px;font-family:'Segoe UI';background:#fff;}
+.form-control:focus{outline:none;border-color:#1a2744;box-shadow:0 0 0 2px rgba(26,39,68,.1);}
+select.form-control{cursor:pointer;}
+textarea.form-control{resize:vertical;min-height:80px;}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;}
+.section-title{font-size:15px;font-weight:700;color:#1a2744;margin-bottom:16px;padding-bottom:8px;border-bottom:2px solid #e8edf5;}
+.section-sub{font-size:11px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;}
+.client-card{background:#fff;border-radius:10px;padding:16px;margin-bottom:9px;box-shadow:0 1px 3px rgba(0,0,0,.07);cursor:pointer;border-left:4px solid transparent;display:flex;align-items:flex-start;justify-content:space-between;transition:border-color .15s,background .15s;}
+.client-card:hover{border-left-color:#1a2744;background:#f8f9fc;}
+.client-name{font-weight:700;font-size:14px;}
+.client-meta{font-size:12px;color:#777;margin-top:3px;}
+.badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700;}
+.badge-viavel{background:#d4edda;color:#155724;}
+.badge-inviavel{background:#f8d7da;color:#721c24;}
+.badge-analisar{background:#fff3cd;color:#856404;}
+.badge-marinho{background:#cfe2ff;color:#084298;}
+.badge-navarro{background:#e2d9f3;color:#432874;}
+.tabs{display:flex;gap:2px;margin-bottom:20px;border-bottom:2px solid #e8edf5;}
+.tab{padding:8px 16px;cursor:pointer;font-size:13px;font-weight:600;color:#888;border-bottom:3px solid transparent;margin-bottom:-2px;user-select:none;}
+.tab:hover{color:#1a2744;}
+.tab.active{color:#1a2744;border-bottom-color:#1a2744;}
+.checklist-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #eee;border-radius:8px;margin-bottom:6px;transition:background .1s;}
+.checklist-item:hover{background:#fafafa;}
+.checklist-item input[type=checkbox]{width:16px;height:16px;cursor:pointer;accent-color:#1a2744;}
+.checklist-item label{flex:1;cursor:pointer;font-size:13px;}
+.checklist-item.checked label{text-decoration:line-through;color:#aaa;}
+.checklist-item.checked{background:#f9fff9;}
+.timeline-item{display:flex;gap:12px;margin-bottom:14px;}
+.timeline-dot{width:11px;height:11px;border-radius:50%;background:#1a2744;flex-shrink:0;margin-top:5px;}
+.timeline-content{background:#f8f9fc;border-radius:8px;padding:10px 14px;flex:1;}
+.timeline-date{font-size:11px;color:#999;}
+.timeline-tipo{font-size:12px;font-weight:700;color:#1a2744;text-transform:uppercase;letter-spacing:.4px;}
+.timeline-desc{font-size:13px;margin-top:4px;line-height:1.5;}
+.viability-box{padding:14px 18px;border-radius:10px;margin-bottom:16px;font-size:13px;}
+.vb-viavel{background:#d4edda;border:1px solid #b8dac5;color:#155724;}
+.vb-inviavel{background:#f8d7da;border:1px solid #e8bfc3;color:#721c24;}
+.vb-pendente{background:#fff3cd;border:1px solid #e8d8a0;color:#856404;}
+.search-bar{display:flex;gap:10px;margin-bottom:18px;align-items:center;}
+.search-input{flex:1;padding:9px 14px;border:1px solid #ddd;border-radius:8px;font-size:13px;font-family:'Segoe UI';}
+.search-input:focus{outline:none;border-color:#1a2744;}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}
+.stat-card{background:#fff;border-radius:10px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.07);text-align:center;}
+.stat-num{font-size:26px;font-weight:700;color:#1a2744;}
+.stat-label{font-size:10px;color:#999;text-transform:uppercase;letter-spacing:.5px;margin-top:2px;}
+.firm-selector{display:flex;gap:12px;margin-bottom:20px;}
+.firm-btn{padding:12px 18px;border-radius:9px;border:2px solid #ddd;cursor:pointer;font-size:13px;font-weight:600;background:#fff;flex:1;text-align:center;transition:all .15s;font-family:'Segoe UI';}
+.firm-btn.selected{border-color:#1a2744;background:#1a2744;color:#fff;}
+.firm-btn:not(.selected):hover{border-color:#aaa;}
+.alert{padding:11px 15px;border-radius:8px;margin-bottom:14px;font-size:13px;}
+.alert-info{background:#cce5ff;color:#004085;}
+.page{display:none;}
+.page.active{display:block;}
+.header-actions{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;}
+.header-title{font-size:20px;font-weight:700;color:#1a2744;}
+.empty-state{text-align:center;padding:60px 20px;color:#aaa;}
+.empty-state h3{font-size:17px;margin-bottom:8px;color:#888;}
+.field-value{font-size:13px;color:#333;padding:2px 0;}
+.data-row{margin-bottom:14px;}
+.btn-group{display:flex;gap:8px;flex-wrap:wrap;}
+.sync-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#28a745;padding:3px 8px;background:#d4edda;border-radius:20px;margin-left:8px;}
+.sync-badge.offline{color:#856404;background:#fff3cd;}
+@media print{.sidebar,.no-print{display:none!important;}.main{padding:0;max-height:none;}body{background:#fff;}.card{box-shadow:none;border:1px solid #ddd;break-inside:avoid;}.page.active{display:block!important;}.tab-content{display:block!important;}.tabs{display:none!important;}}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loading-overlay"><div class="spinner"></div></div>
+
+<!-- LOGIN -->
+<div class="login-overlay" id="login-overlay">
+  <div class="login-box">
+    <div class="login-logo">⚖️</div>
+    <div class="login-title">Fichas IR</div>
+    <div class="login-sub">Marinho Cunha &amp; Navarro Ramalho<br>Sistema de Gestão de Clientes</div>
+    <div class="form-group">
+      <label>E-mail</label>
+      <input class="form-control" type="email" id="login-email" placeholder="seu@email.com" onkeydown="if(event.key==='Enter')fazerLogin()">
+    </div>
+    <div class="form-group">
+      <label>Senha</label>
+      <input class="form-control" type="password" id="login-senha" placeholder="••••••••" onkeydown="if(event.key==='Enter')fazerLogin()">
+    </div>
+    <div class="login-erro" id="login-erro"></div>
+    <button class="btn btn-primary" style="width:100%;padding:11px" onclick="fazerLogin()">Entrar</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="app" id="main-app" style="display:none">
+  <div class="sidebar">
+    <div class="logo">⚖️ Fichas IR</div>
+    <div class="logo-sub">Sistema de Gestão de Clientes<br>Isenção de Imposto de Renda</div>
+    <div class="nav-item active" id="nav-lista" onclick="showPage('lista')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Clientes
+    </div>
+    <div class="nav-item" id="nav-novo" onclick="novaFicha()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Nova Ficha
+    </div>
+    <div class="nav-item" id="nav-relatorio" onclick="showPage('relatorio')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Relatório
+    </div>
+    <div class="sidebar-user">
+      <strong id="user-email">—</strong>
+      <div onclick="fazerLogout()" style="cursor:pointer;color:#cc7a7a;font-size:12px;display:flex;align-items:center;gap:5px">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        Sair
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="page active" id="page-lista">
+      <div class="header-actions">
+        <div class="header-title">Clientes Cadastrados <span class="sync-badge" id="sync-badge">🔴 conectando...</span></div>
+        <button class="btn btn-primary" onclick="novaFicha()">+ Nova Ficha</button>
+      </div>
+      <div class="stats" id="stats-container"></div>
+      <div class="search-bar">
+        <input class="search-input" type="text" id="search-input" placeholder="🔍  Buscar por nome, CPF ou patologia..." oninput="renderList()">
+        <select class="form-control" style="width:185px" id="filter-escritorio" onchange="renderList()">
+          <option value="">Todos os escritórios</option>
+          <option value="marinho">Marinho Cunha</option>
+          <option value="navarro">Navarro Ramalho</option>
+        </select>
+        <select class="form-control" style="width:160px" id="filter-viabilidade" onchange="renderList()">
+          <option value="">Todas as situações</option>
+          <option value="viavel">Viável</option>
+          <option value="inviavel">Inviável</option>
+          <option value="pendente">A analisar</option>
+        </select>
+      </div>
+      <div id="client-list"></div>
+    </div>
+
+    <div class="page" id="page-novo">
+      <div class="header-actions no-print">
+        <div class="header-title" id="form-title">Nova Ficha de Cliente</div>
+        <button class="btn btn-outline" onclick="showPage('lista')">← Voltar</button>
+      </div>
+      <div id="form-container"></div>
+    </div>
+
+    <div class="page" id="page-view">
+      <div class="header-actions no-print">
+        <div class="header-title" id="view-client-name"></div>
+        <div class="btn-group">
+          <button class="btn btn-outline btn-sm" onclick="editClient()">✏️ Editar</button>
+          <button class="btn btn-primary btn-sm" onclick="printFicha()">🖨️ Imprimir</button>
+          <button class="btn btn-outline btn-sm" onclick="showPage('lista')">← Voltar</button>
+        </div>
+      </div>
+      <div id="view-container"></div>
+    </div>
+
+    <div class="page" id="page-relatorio">
+      <div class="header-actions">
+        <div class="header-title">Relatório Geral</div>
+        <button class="btn btn-outline" onclick="showPage('lista')">← Voltar</button>
+      </div>
+      <div id="relatorio-container"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase SDKs (compat mode v10) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+<script>
+// ╔══════════════════════════════════════════════════════════════╗
+// ║  ⚠️  CONFIGURAÇÃO DO FIREBASE — PREENCHA COM SEUS DADOS     ║
+// ║  Obtenha esses valores no console do Firebase:              ║
+// ║  console.firebase.google.com → Configurações do projeto     ║
+// ╚══════════════════════════════════════════════════════════════╝
+const FIREBASE_CONFIG = {
+  apiKey:            "AIzaSyDJWTRl9UB4YkXYRbDuaYJujkTv2IW7pY4",
+  authDomain:        "fichas-ir-escritorio.firebaseapp.com",
+  projectId:         "fichas-ir-escritorio",
+  storageBucket:     "fichas-ir-escritorio.firebasestorage.app",
+  messagingSenderId: "354040268239",
+  appId:             "1:354040268239:web:0885771e66db0514113eba"
+};
+// ══════════════════════════════════════════════════════════════
+
+// ── FIREBASE INIT ──────────────────────────────────────────────
+firebase.initializeApp(FIREBASE_CONFIG);
+const db   = firebase.firestore();
+const auth = firebase.auth();
+let unsubscribe = null;
+
+// ── STATE ──────────────────────────────────────────────────────
+const state = { clients: [], currentClient: null, editingId: null };
+
+// ── UTILS ──────────────────────────────────────────────────────
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2); }
+
+function fmtDate(val){
+  if(!val) return '—';
+  try{
+    if(typeof val.toDate==='function') return val.toDate().toLocaleDateString('pt-BR');
+    const d=new Date(val);
+    return isNaN(d)?String(val):d.toLocaleDateString('pt-BR');
+  }catch(e){return String(val)||'—';}
+}
+
+function showLoading(){ document.getElementById('loading-overlay').style.display='flex'; }
+function hideLoading(){ document.getElementById('loading-overlay').style.display='none'; }
+
+// ── AUTH ───────────────────────────────────────────────────────
+auth.onAuthStateChanged(user => {
+  if(user){
+    document.getElementById('login-overlay').style.display='none';
+    document.getElementById('main-app').style.display='flex';
+    document.getElementById('user-email').textContent=user.email;
+    startListening();
+  } else {
+    document.getElementById('login-overlay').style.display='flex';
+    document.getElementById('main-app').style.display='none';
+    if(unsubscribe){ unsubscribe(); unsubscribe=null; }
+    state.clients=[];
+  }
+});
+
+async function fazerLogin(){
+  const email=document.getElementById('login-email').value.trim();
+  const senha=document.getElementById('login-senha').value;
+  const erroEl=document.getElementById('login-erro');
+  erroEl.style.display='none';
+  if(!email||!senha){ erroEl.textContent='Preencha e-mail e senha.'; erroEl.style.display='block'; return; }
+  showLoading();
+  try{
+    await auth.signInWithEmailAndPassword(email,senha);
+  }catch(e){
+    hideLoading();
+    erroEl.textContent='E-mail ou senha incorretos. Verifique e tente novamente.';
+    erroEl.style.display='block';
+  }
+}
+
+function fazerLogout(){
+  if(confirm('Deseja sair do sistema?')) auth.signOut();
+}
+
+// ── REALTIME LISTENER ──────────────────────────────────────────
+function startListening(){
+  showLoading();
+  const badge=document.getElementById('sync-badge');
+  if(unsubscribe) unsubscribe();
+  unsubscribe = db.collection('clientes').onSnapshot(snapshot=>{
+    state.clients = snapshot.docs.map(doc=>{
+      const d=doc.data();
+      return { id:doc.id, ...d };
+    });
+    // Atualiza cliente em visualização se houver mudança
+    if(state.currentClient){
+      const upd=state.clients.find(c=>c.id===state.currentClient.id);
+      if(upd) state.currentClient=upd;
+    }
+    badge.textContent='🟢 sincronizado';
+    badge.className='sync-badge';
+    renderList();
+    hideLoading();
+  }, err=>{
+    console.error('Firestore:',err);
+    badge.textContent='🔴 sem conexão';
+    badge.className='sync-badge offline';
+    hideLoading();
+  });
+}
+
+// ── NAVIGATION ─────────────────────────────────────────────────
+function showPage(page){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  const nav=document.getElementById('nav-'+page);
+  if(nav) nav.classList.add('active');
+  if(page==='relatorio') renderRelatorio();
+  if(page==='lista') renderList();
+}
+
+function novaFicha(){
+  state.editingId=null;
+  document.getElementById('form-title').textContent='Nova Ficha de Cliente';
+  renderForm(null);
+  showPage('novo');
+  document.getElementById('nav-novo').classList.add('active');
+}
+
+// ── CONSTANTS ──────────────────────────────────────────────────
+const DOENCAS=[
+  'Neoplasia maligna (Câncer)','Cardiopatia grave','Doença de Parkinson',
+  'Tuberculose ativa','Alienação mental','Esclerose múltipla','Cegueira',
+  'Hanseníase','Paralisia irreversível e incapacitante','Espondiloartrose anquilosante',
+  'Nefropatia grave','Hepatopatia grave','Estados avançados da Doença de Paget (Osteíte deformante)',
+  'Contaminação por radiação','Síndrome de Imunodeficiência Adquirida (AIDS)',
+  'Fibrose cística (Mucoviscidose)','Moléstia profissional','Outra (especificar)',
+];
+
+const DOCS_CFG=[
+  {key:'rg',           label:'Cópia do RG'},
+  {key:'cpf',          label:'Cópia do CPF'},
+  {key:'residencia',   label:'Comprovante de residência'},
+  {key:'declaracaoIR', label:'Declaração do IRPF (últimos 5 anos)'},
+  {key:'informe',      label:'Informe de Rendimentos (fonte pagadora)'},
+  {key:'laudo',        label:'Laudo médico com CID'},
+  {key:'exames',       label:'Exames e relatórios médicos'},
+  {key:'procuracao',   label:'Procuração assinada'},
+  {key:'contrato',     label:'Contrato de honorários assinado'},
+];
+
+const TIPOS_HIST=[
+  'Documentação recebida','Procuração / Contrato assinado',
+  'Requerimento administrativo protocolado','Deferimento do requerimento administrativo',
+  'Indeferimento do requerimento administrativo','Recurso administrativo interposto',
+  'Ajuizamento da ação judicial','Andamento processual',
+  'Decisão judicial','Trânsito em julgado / Baixa definitiva',
+  'Contato com o cliente','Outros',
+];
+
+// ── LIST ───────────────────────────────────────────────────────
+function renderStats(){
+  const c=state.clients;
+  document.getElementById('stats-container').innerHTML=[
+    {n:c.length,l:'Total de Clientes',color:'#1a2744'},
+    {n:c.filter(x=>x.viabilidade==='viavel').length,l:'Casos Viáveis',color:'#28a745'},
+    {n:c.filter(x=>x.escritorio==='marinho').length,l:'Marinho Cunha',color:'#084298'},
+    {n:c.filter(x=>x.escritorio==='navarro').length,l:'Navarro Ramalho',color:'#432874'},
+  ].map(s=>`<div class="stat-card"><div class="stat-num" style="color:${s.color}">${s.n}</div><div class="stat-label">${s.l}</div></div>`).join('');
+}
+
+function renderList(){
+  renderStats();
+  const q=(document.getElementById('search-input')?.value||'').toLowerCase();
+  const fe=document.getElementById('filter-escritorio')?.value||'';
+  const fv=document.getElementById('filter-viabilidade')?.value||'';
+  let list=state.clients.filter(c=>{
+    const mq=!q||c.nome.toLowerCase().includes(q)||(c.cpf||'').replace(/\D/g,'').includes(q.replace(/\D/g,''))||(c.patologia||'').toLowerCase().includes(q);
+    return mq&&(!fe||c.escritorio===fe)&&(!fv||c.viabilidade===fv);
+  }).sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt-BR'));
+  const el=document.getElementById('client-list');
+  if(!list.length){
+    el.innerHTML=`<div class="empty-state"><h3>Nenhum cliente encontrado</h3><p>Clique em "Nova Ficha" para cadastrar um cliente.</p></div>`;
+    return;
+  }
+  el.innerHTML=list.map(c=>{
+    const vb=c.viabilidade==='viavel'?'<span class="badge badge-viavel">✓ Viável</span>':c.viabilidade==='inviavel'?'<span class="badge badge-inviavel">✗ Inviável</span>':'<span class="badge badge-analisar">⏳ A analisar</span>';
+    const eb=c.escritorio==='marinho'?'<span class="badge badge-marinho">Marinho Cunha</span>':'<span class="badge badge-navarro">Navarro Ramalho</span>';
+    const docsOk=Object.values(c.documentos||{}).filter(Boolean).length;
+    const nHist=(c.historico||[]).length;
+    const pat=c.patologia==='Outra (especificar)'&&c.patologiaOutra?c.patologiaOutra:(c.patologia||'Patologia não informada');
+    return `<div class="client-card" onclick="viewClient('${c.id}')">
+      <div style="flex:1">
+        <div class="client-name">${c.nome||'—'}</div>
+        <div class="client-meta">CPF: ${c.cpf||'—'} &nbsp;|&nbsp; ${c.condicao||'—'} &nbsp;|&nbsp; ${pat}</div>
+        <div style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${vb} ${eb}</div>
+      </div>
+      <div style="text-align:right;flex-shrink:0;margin-left:16px;font-size:11px;color:#999;line-height:1.8">
+        <div>Docs: ${docsOk}/${DOCS_CFG.length}</div>
+        <div>${nHist} atualiz.</div>
+        <div>${fmtDate(c.dataCadastro)}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── FORM ───────────────────────────────────────────────────────
+function renderForm(clientId){
+  state.editingId=clientId;
+  const c=clientId?state.clients.find(x=>x.id===clientId):null;
+  const docs=c?.documentos||{};
+  const docChecks=DOCS_CFG.map(d=>`
+    <div class="checklist-item${docs[d.key]?' checked':''}" id="ci_${d.key}">
+      <input type="checkbox" id="doc_${d.key}" ${docs[d.key]?'checked':''} onchange="this.closest('.checklist-item').classList.toggle('checked',this.checked)">
+      <label for="doc_${d.key}">${d.label}</label>
+    </div>`).join('');
+
+  document.getElementById('form-container').innerHTML=`
+  <div class="card">
+    <div class="section-title">Escritório Responsável</div>
+    <div class="firm-selector">
+      <button class="firm-btn${!c||c.escritorio==='marinho'?' selected':''}" id="fbm" onclick="selFirm('marinho')">Marinho Cunha<br><small style="font-weight:400">Sociedade Individual de Advocacia</small></button>
+      <button class="firm-btn${c?.escritorio==='navarro'?' selected':''}" id="fbn" onclick="selFirm('navarro')">Navarro Ramalho<br><small style="font-weight:400">Sociedade Individual de Advocacia</small></button>
+    </div>
+    <input type="hidden" id="f-escritorio" value="${c?.escritorio||'marinho'}">
+  </div>
+
+  <div class="card">
+    <div class="section-title">Dados Pessoais</div>
+    <div class="grid-3">
+      <div class="form-group" style="grid-column:1/3"><label>Nome Completo *</label><input class="form-control" id="f-nome" value="${c?.nome||''}" placeholder="Nome completo"></div>
+      <div class="form-group"><label>Data de Nascimento</label><input class="form-control" type="date" id="f-dataNasc" value="${c?.dataNasc||''}"></div>
+    </div>
+    <div class="grid-3">
+      <div class="form-group"><label>CPF *</label><input class="form-control" id="f-cpf" value="${c?.cpf||''}" placeholder="000.000.000-00" oninput="mCPF(this)" maxlength="14"></div>
+      <div class="form-group"><label>RG</label><input class="form-control" id="f-rg" value="${c?.rg||''}" placeholder="Número do RG"></div>
+      <div class="form-group"><label>Órgão Emissor / UF</label><input class="form-control" id="f-rgOrgao" value="${c?.rgOrgao||''}" placeholder="SSP/DF"></div>
+    </div>
+    <div class="grid-3">
+      <div class="form-group"><label>Telefone / WhatsApp</label><input class="form-control" id="f-tel" value="${c?.tel||''}" placeholder="(61) 99999-9999"></div>
+      <div class="form-group"><label>E-mail</label><input class="form-control" id="f-email" value="${c?.email||''}" type="email"></div>
+      <div class="form-group"><label>Estado Civil</label>
+        <select class="form-control" id="f-estadoCivil">
+          ${['Solteiro(a)','Casado(a)','Divorciado(a)','Viúvo(a)','União estável'].map(v=>`<option${c?.estadoCivil===v?' selected':''}>${v}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="form-group"><label>Endereço Completo</label><input class="form-control" id="f-endereco" value="${c?.endereco||''}" placeholder="Rua, número, complemento, bairro"></div>
+    <div class="grid-3">
+      <div class="form-group"><label>Cidade / UF</label><input class="form-control" id="f-cidade" value="${c?.cidade||''}" placeholder="Brasília/DF"></div>
+      <div class="form-group"><label>CEP</label><input class="form-control" id="f-cep" value="${c?.cep||''}" placeholder="00000-000"></div>
+      <div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Dados Funcionais e Financeiros</div>
+    <div class="grid-3">
+      <div class="form-group"><label>Condição *</label>
+        <select class="form-control" id="f-condicao">
+          <option value="">Selecione...</option>
+          ${['Aposentado(a)','Pensionista','Militar da Reserva','Militar da Reforma','Servidor público inativo','Outro'].map(v=>`<option value="${v}"${c?.condicao===v?' selected':''}>${v}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group"><label>Órgão / Fonte Pagadora</label><input class="form-control" id="f-orgao" value="${c?.orgao||''}" placeholder="Ex: INSS, Marinha do Brasil"></div>
+      <div class="form-group"><label>Renda Mensal Bruta</label><input class="form-control" id="f-renda" value="${c?.renda||''}" placeholder="R$ 0.000,00"></div>
+    </div>
+    <div class="grid-3">
+      <div class="form-group"><label>Matrícula / Nº Benefício</label><input class="form-control" id="f-matricula" value="${c?.matricula||''}" placeholder="Número"></div>
+      <div class="form-group" style="grid-column:2/4"><label>Banco / Agência / Conta</label><input class="form-control" id="f-banco" value="${c?.banco||''}" placeholder="Ex: Banco do Brasil, Ag. 0001, CC 12345-6"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Saúde — Lei nº 7.713/1988, Art. 6º, XIV</div>
+    <div class="grid-3">
+      <div class="form-group" style="grid-column:1/3"><label>Patologia *</label>
+        <select class="form-control" id="f-patologia" onchange="chkOutra()">
+          <option value="">Selecione a patologia...</option>
+          ${DOENCAS.map(d=>`<option value="${d}"${c?.patologia===d?' selected':''}>${d}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group"><label>CID</label><input class="form-control" id="f-cid" value="${c?.cid||''}" placeholder="Ex: C34, I50, G20"></div>
+    </div>
+    <div class="form-group" id="g-outra" style="${c?.patologiaOutra?'':'display:none'}">
+      <label>Especificar patologia</label>
+      <input class="form-control" id="f-patologiaOutra" value="${c?.patologiaOutra||''}" placeholder="Descreva a patologia">
+    </div>
+    <div class="grid-3">
+      <div class="form-group"><label>Data do Diagnóstico</label><input class="form-control" type="date" id="f-dataDiag" value="${c?.dataDiag||''}"></div>
+      <div class="form-group"><label>Médico Responsável</label><input class="form-control" id="f-medico" value="${c?.medico||''}" placeholder="Nome do médico"></div>
+      <div class="form-group"><label>CRM</label><input class="form-control" id="f-crm" value="${c?.crm||''}" placeholder="CRM 00000/DF"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Avaliação de Viabilidade</div>
+    <div class="grid-3">
+      <div class="form-group"><label>Conclusão</label>
+        <select class="form-control" id="f-viabilidade">
+          <option value="pendente"${!c||c.viabilidade==='pendente'?' selected':''}>⏳ A Analisar</option>
+          <option value="viavel"${c?.viabilidade==='viavel'?' selected':''}>✓ Viável</option>
+          <option value="inviavel"${c?.viabilidade==='inviavel'?' selected':''}>✗ Inviável</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group"><label>Observações da Avaliação</label>
+      <textarea class="form-control" id="f-obsViab" placeholder="Fundamentos da avaliação, pontos de atenção, estratégia inicial...">${c?.obsViab||''}</textarea>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Documentos Necessários</div>
+    <p style="font-size:12px;color:#777;margin-bottom:12px">Marque os documentos já recebidos.</p>
+    ${docChecks}
+    <div class="form-group" style="margin-top:14px"><label>Documentos adicionais / Observações</label>
+      <textarea class="form-control" id="f-docsObs" placeholder="Outros documentos solicitados ou observações...">${c?.docsObs||''}</textarea>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Honorários</div>
+    <div class="grid-3">
+      <div class="form-group"><label>Honorários iniciais (R$)</label><input class="form-control" id="f-honInicial" value="${c?.honInicial||''}" placeholder="R$ 0,00"></div>
+      <div class="form-group"><label>Êxito (%)</label><input class="form-control" id="f-honExito" value="${c?.honExito||''}" placeholder="Ex: 20%"></div>
+      <div class="form-group"><label>Observações</label><input class="form-control" id="f-honObs" value="${c?.honObs||''}" placeholder="Condições especiais..."></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Observações Gerais</div>
+    <textarea class="form-control" id="f-obs" style="min-height:90px" placeholder="Observações gerais sobre o caso...">${c?.obs||''}</textarea>
+  </div>
+
+  <div class="btn-group no-print" style="margin-bottom:40px">
+    <button class="btn btn-primary" onclick="saveClient()">💾 Salvar Ficha</button>
+    ${clientId?`<button class="btn btn-danger" onclick="confirmDelete('${clientId}')">🗑️ Excluir</button>`:''}
+    <button class="btn btn-outline" onclick="showPage('lista')">Cancelar</button>
+  </div>`;
+}
+
+function mCPF(el){let v=el.value.replace(/\D/g,'').substring(0,11);if(v.length>9)v=v.replace(/(\d{3})(\d{3})(\d{3})(\d{0,2})/,'$1.$2.$3-$4');else if(v.length>6)v=v.replace(/(\d{3})(\d{3})(\d{0,3})/,'$1.$2.$3');else if(v.length>3)v=v.replace(/(\d{3})(\d{0,3})/,'$1.$2');el.value=v;}
+function selFirm(f){document.getElementById('f-escritorio').value=f;document.getElementById('fbm').classList.toggle('selected',f==='marinho');document.getElementById('fbn').classList.toggle('selected',f==='navarro');}
+function chkOutra(){document.getElementById('g-outra').style.display=document.getElementById('f-patologia').value==='Outra (especificar)'?'':'none';}
+
+function getForm(){
+  const docs={};
+  DOCS_CFG.forEach(d=>{docs[d.key]=document.getElementById('doc_'+d.key)?.checked||false;});
+  const g=id=>document.getElementById(id)?.value.trim()||'';
+  return {
+    escritorio:document.getElementById('f-escritorio').value,
+    nome:g('f-nome'),dataNasc:g('f-dataNasc'),cpf:g('f-cpf'),rg:g('f-rg'),rgOrgao:g('f-rgOrgao'),
+    tel:g('f-tel'),email:g('f-email'),estadoCivil:g('f-estadoCivil'),
+    endereco:g('f-endereco'),cidade:g('f-cidade'),cep:g('f-cep'),
+    condicao:g('f-condicao'),orgao:g('f-orgao'),renda:g('f-renda'),matricula:g('f-matricula'),banco:g('f-banco'),
+    patologia:g('f-patologia'),patologiaOutra:g('f-patologiaOutra'),cid:g('f-cid'),
+    dataDiag:g('f-dataDiag'),medico:g('f-medico'),crm:g('f-crm'),
+    viabilidade:g('f-viabilidade'),obsViab:g('f-obsViab'),
+    documentos:docs,docsObs:g('f-docsObs'),
+    honInicial:g('f-honInicial'),honExito:g('f-honExito'),honObs:g('f-honObs'),
+    obs:g('f-obs'),
+  };
+}
+
+async function saveClient(){
+  const data=getForm();
+  if(!data.nome){alert('Informe o nome completo.');return;}
+  if(!data.cpf){alert('Informe o CPF.');return;}
+  showLoading();
+  try{
+    const ts=firebase.firestore.FieldValue.serverTimestamp();
+    if(state.editingId){
+      await db.collection('clientes').doc(state.editingId).update({...data,dataAtualizacao:ts});
+      hideLoading();
+      viewClient(state.editingId);
+    } else {
+      const ref=await db.collection('clientes').add({...data,historico:[],dataCadastro:ts,dataAtualizacao:ts});
+      hideLoading();
+      viewClient(ref.id);
+    }
+  }catch(e){
+    hideLoading();
+    alert('Erro ao salvar: '+e.message);
+  }
+}
+
+async function confirmDelete(id){
+  if(!confirm('Excluir esta ficha permanentemente? Esta ação não pode ser desfeita.'))return;
+  showLoading();
+  try{
+    await db.collection('clientes').doc(id).delete();
+    hideLoading();
+    showPage('lista');
+  }catch(e){
+    hideLoading();
+    alert('Erro ao excluir: '+e.message);
+  }
+}
+
+// ── VIEW ───────────────────────────────────────────────────────
+function viewClient(id){
+  const c=state.clients.find(x=>x.id===id);
+  if(!c){setTimeout(()=>viewClient(id),500);return;}
+  state.currentClient=c;
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-view').classList.add('active');
+  document.getElementById('view-client-name').textContent=c.nome||'—';
+  renderView(c);
+}
+
+function editClient(){
+  if(!state.currentClient)return;
+  document.getElementById('form-title').textContent='Editando: '+state.currentClient.nome;
+  renderForm(state.currentClient.id);
+  showPage('novo');
+}
+
+function renderView(c){
+  const vCls=c.viabilidade==='viavel'?'vb-viavel':c.viabilidade==='inviavel'?'vb-inviavel':'vb-pendente';
+  const vTxt=c.viabilidade==='viavel'?'✓ CASO VIÁVEL — Prosseguir com requerimento':c.viabilidade==='inviavel'?'✗ CASO INVIÁVEL — Avaliar com o cliente':'⏳ EM ANÁLISE DE VIABILIDADE';
+  const firmNome=c.escritorio==='marinho'?'Marinho Cunha Sociedade Individual de Advocacia':'Navarro Ramalho Sociedade Individual de Advocacia';
+  const pat=c.patologia==='Outra (especificar)'&&c.patologiaOutra?c.patologiaOutra:(c.patologia||'—');
+  const docsHtml=DOCS_CFG.map(d=>`
+    <div class="checklist-item${c.documentos?.[d.key]?' checked':''}" id="vci_${d.key}">
+      <input type="checkbox" id="vdoc_${d.key}" ${c.documentos?.[d.key]?'checked':''}
+        onchange="updateDocFS('${c.id}','${d.key}',this.checked);this.closest('.checklist-item').classList.toggle('checked',this.checked)">
+      <label for="vdoc_${d.key}">${d.label}</label>
+    </div>`).join('');
+  const histList=[...(c.historico||[])].reverse();
+  const histHtml=histList.length===0?'<p style="color:#aaa;font-size:13px">Nenhum registro.</p>'
+    :histList.map(h=>`<div class="timeline-item">
+      <div class="timeline-dot"></div>
+      <div class="timeline-content">
+        <div class="timeline-tipo">${h.tipo}</div>
+        <div class="timeline-date">${fmtDate(h.data)}</div>
+        <div class="timeline-desc">${h.desc}</div>
+        <button class="btn btn-outline btn-sm no-print" style="margin-top:6px" onclick="delHist('${c.id}','${h.id}')">🗑️ Remover</button>
+      </div>
+    </div>`).join('');
+
+  document.getElementById('view-container').innerHTML=`
+    <div class="viability-box ${vCls}">
+      <strong>${vTxt}</strong>
+      ${c.obsViab?`<div style="margin-top:6px;font-size:13px">${c.obsViab}</div>`:''}
+    </div>
+    <div class="tabs no-print">
+      <div class="tab active" onclick="swTab('dados',this)">📋 Dados</div>
+      <div class="tab" onclick="swTab('documentos',this)">📁 Documentos</div>
+      <div class="tab" onclick="swTab('historico',this)">📅 Histórico</div>
+      <div class="tab" onclick="swTab('gerar',this)">📄 Gerar Documentos</div>
+    </div>
+
+    <div class="tab-content" id="tc-dados">
+      <div class="card">
+        <div class="section-title">Identificação</div>
+        <p style="font-size:11px;color:#999;margin-bottom:14px">Escritório: <strong>${firmNome}</strong> &nbsp;|&nbsp; Cadastro: ${fmtDate(c.dataCadastro)}</p>
+        <div class="grid-3">
+          <div class="data-row" style="grid-column:1/3"><div class="section-sub">Nome Completo</div><div class="field-value">${c.nome||'—'}</div></div>
+          <div class="data-row"><div class="section-sub">Data de Nascimento</div><div class="field-value">${fmtDate(c.dataNasc)}</div></div>
+          <div class="data-row"><div class="section-sub">CPF</div><div class="field-value">${c.cpf||'—'}</div></div>
+          <div class="data-row"><div class="section-sub">RG</div><div class="field-value">${c.rg||'—'}${c.rgOrgao?' / '+c.rgOrgao:''}</div></div>
+          <div class="data-row"><div class="section-sub">Estado Civil</div><div class="field-value">${c.estadoCivil||'—'}</div></div>
+          <div class="data-row"><div class="section-sub">Telefone</div><div class="field-value">${c.tel||'—'}</div></div>
+          <div class="data-row" style="grid-column:2/4"><div class="section-sub">E-mail</div><div class="field-value">${c.email||'—'}</div></div>
+          <div class="data-row" style="grid-column:1/4"><div class="section-sub">Endereço</div><div class="field-value">${c.endereco||'—'}${c.cidade?' — '+c.cidade:''}${c.cep?' ('+c.cep+')':''}</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-title">Dados Funcionais e Financeiros</div>
+        <div class="grid-3">
+          <div class="data-row"><div class="section-sub">Condição</div><div class="field-value">${c.condicao||'—'}</div></div>
+          <div class="data-row"><div class="section-sub">Fonte Pagadora</div><div class="field-value">${c.orgao||'—'}</div></div>
+          <div class="data-row"><div class="section-sub">Renda Mensal Bruta</div><div class="field-value">${c.renda||'—'}</div></div>
+          <div class="data-row"><div class="section-sub">Matrícula / Benefício</div><div class="field-value">${c.matricula||'—'}</div></div>
+          <div class="data-row" style="grid-column:2/4"><div class="section-sub">Dados Bancários</div><div class="field-value">${c.banco||'—'}</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-title">Dados de Saúde — Lei 7.713/1988</div>
+        <div class="grid-3">
+          <div class="data-row" style="grid-column:1/3"><div class="section-sub">Patologia</div><div class="field-value">${pat}</div></div>
+          <div class="data-row"><div class="section-sub">CID</div><div class="field-value">${c.cid||'—'}</div></div>
+          <div class="data-row"><div class="section-sub">Data do Diagnóstico</div><div class="field-value">${fmtDate(c.dataDiag)}</div></div>
+          <div class="data-row"><div class="section-sub">Médico</div><div class="field-value">${c.medico||'—'}</div></div>
+          <div class="data-row"><div class="section-sub">CRM</div><div class="field-value">${c.crm||'—'}</div></div>
+        </div>
+      </div>
+      ${c.honInicial||c.honExito?`<div class="card"><div class="section-title">Honorários</div><div class="grid-3"><div class="data-row"><div class="section-sub">Honorários Iniciais</div><div class="field-value">${c.honInicial||'—'}</div></div><div class="data-row"><div class="section-sub">Êxito</div><div class="field-value">${c.honExito||'—'}</div></div><div class="data-row"><div class="section-sub">Obs.</div><div class="field-value">${c.honObs||'—'}</div></div></div></div>`:''}
+      ${c.obs?`<div class="card"><div class="section-title">Observações Gerais</div><p style="font-size:13px;line-height:1.6">${c.obs}</p></div>`:''}
+    </div>
+
+    <div class="tab-content" id="tc-documentos" style="display:none">
+      <div class="card">
+        <div class="section-title">Checklist de Documentos</div>
+        <p style="font-size:12px;color:#777;margin-bottom:12px">Marque os documentos já recebidos. A alteração é salva automaticamente.</p>
+        ${docsHtml}
+        ${c.docsObs?`<div class="alert alert-info" style="margin-top:12px">${c.docsObs}</div>`:''}
+      </div>
+    </div>
+
+    <div class="tab-content" id="tc-historico" style="display:none">
+      <div class="card no-print">
+        <div class="section-title">Registrar Atualização</div>
+        <div class="grid-2">
+          <div class="form-group"><label>Data do Evento</label><input class="form-control" type="date" id="h-data" value="${new Date().toISOString().split('T')[0]}"></div>
+          <div class="form-group"><label>Tipo</label>
+            <select class="form-control" id="h-tipo">
+              ${TIPOS_HIST.map(t=>`<option>${t}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="form-group"><label>Descrição *</label><textarea class="form-control" id="h-desc" placeholder="Descreva detalhadamente o que ocorreu..."></textarea></div>
+        <button class="btn btn-primary" onclick="addHist('${c.id}')">+ Registrar</button>
+      </div>
+      <div class="card">
+        <div class="section-title">Histórico do Caso</div>
+        <div id="hist-list">${histHtml}</div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tc-gerar" style="display:none">
+      <div class="card">
+        <div class="section-title">Geração de Documentos</div>
+        <div class="alert alert-info">Os documentos são gerados com os dados cadastrados. Revise antes de imprimir. Use "Imprimir → Salvar como PDF" no navegador.</div>
+        ${[
+          {t:'📋 Ficha Completa do Cliente',d:'Todos os dados, documentos e histórico',fn:'printFicha()'},
+          {t:'📜 Procuração',d:'Instrumento de mandato — modelo oficial dos escritórios',fn:`printDoc('procuracao','${c.id}')`},
+          {t:'📃 Contrato de Honorários',d:'Contrato de prestação de serviços advocatícios',fn:`printDoc('contrato','${c.id}')`},
+        ].map(x=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:14px;border:1px solid #eee;border-radius:9px;margin-bottom:10px">
+          <div><strong style="font-size:14px">${x.t}</strong><div style="font-size:12px;color:#777;margin-top:3px">${x.d}</div></div>
+          <button class="btn btn-primary btn-sm" onclick="${x.fn}">Gerar</button>
+        </div>`).join('')}
+      </div>
+    </div>`;
+}
+
+function swTab(id,el){
+  document.querySelectorAll('.tab-content').forEach(t=>t.style.display='none');
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tc-'+id).style.display='block';
+  el.classList.add('active');
+}
+
+function updateDocFS(cid,key,val){
+  db.collection('clientes').doc(cid).update({
+    ['documentos.'+key]:val,
+    dataAtualizacao:firebase.firestore.FieldValue.serverTimestamp()
+  }).catch(e=>console.error('updateDoc:',e));
+}
+
+async function addHist(cid){
+  const data=document.getElementById('h-data').value;
+  const tipo=document.getElementById('h-tipo').value;
+  const desc=document.getElementById('h-desc').value.trim();
+  if(!desc){alert('Descreva o evento.');return;}
+  const item={id:uid(),data,tipo,desc};
+  try{
+    await db.collection('clientes').doc(cid).update({
+      historico:firebase.firestore.FieldValue.arrayUnion(item),
+      dataAtualizacao:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    document.getElementById('h-desc').value='';
+    // onSnapshot vai atualizar automaticamente; só reposiciona a aba
+    setTimeout(()=>{
+      const c=state.clients.find(x=>x.id===cid);
+      if(c){state.currentClient=c;renderView(c);swTab('historico',document.querySelectorAll('.tab')[2]);}
+    },400);
+  }catch(e){alert('Erro ao registrar: '+e.message);}
+}
+
+async function delHist(cid,hid){
+  if(!confirm('Remover este registro?'))return;
+  const c=state.clients.find(x=>x.id===cid);
+  if(!c)return;
+  const newHist=(c.historico||[]).filter(h=>h.id!==hid);
+  try{
+    await db.collection('clientes').doc(cid).update({
+      historico:newHist,
+      dataAtualizacao:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    setTimeout(()=>{
+      const cu=state.clients.find(x=>x.id===cid);
+      if(cu){state.currentClient=cu;renderView(cu);swTab('historico',document.querySelectorAll('.tab')[2]);}
+    },400);
+  }catch(e){alert('Erro ao remover: '+e.message);}
+}
+
+// ── DOCUMENT GENERATION ────────────────────────────────────────
+function printFicha(){window.print();}
+
+const END_COMUM='SHN, Quadra 01, Bloco F, Sala 108, Edifício Vision Work &amp; Live, CEP 70.701-000';
+const TEL_COMUM='(61) 3542-6561';
+const MARINHO={nome:'Marinho Cunha Sociedade Individual de Advocacia',oab:'OAB/DF nº 1163426',cnpj:'65.553.329/0001-25',adv:'Arisvaldo Marinho Cunha',advQuali:'brasileiro, casado',advOab:'OAB/DF nº 74.809',advCpf:'366.809.071-87',sala:'Parte "C"'};
+const NAVARRO={nome:'Navarro Ramalho Sociedade Individual de Advocacia',oab:'OAB/DF nº 4115/17 R.S.',cnpj:'29.364.101/0001-23',adv:'Dyogo César Navarro Ramalho',advQuali:'brasileiro, casado',advOab:'OAB/DF nº 51.352',advCpf:'037.251.121-00',sala:'Parte "B"'};
+
+function openWin(html){
+  const w=window.open('','_blank','width=900,height=750');
+  w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">
+  <style>*{box-sizing:border-box;margin:0;padding:0;}body{font-family:'Segoe UI',sans-serif;font-size:12pt;color:#000;background:#fff;}.doc{max-width:780px;margin:0 auto;padding:28px 44px;}h1{font-size:15pt;font-weight:700;text-align:center;margin:20px 0 28px;letter-spacing:1px;}h2{font-size:11pt;font-weight:700;margin:22px 0 8px;}p{line-height:1.85;margin-bottom:12px;text-align:justify;}.hdr-logos{display:flex;justify-content:space-between;align-items:center;padding-bottom:14px;border-bottom:2px solid #000;margin-bottom:26px;}.logo-box{font-size:11pt;font-weight:700;line-height:1.3;}.logo-sub{font-size:8.5pt;font-weight:400;letter-spacing:1px;}.outorgado-item{margin-left:20px;margin-bottom:14px;}.sig-area{display:flex;justify-content:center;margin-top:56px;}.sig{text-align:center;width:60%;}.sig-line{border-top:1px solid #000;margin-bottom:6px;}.sig small{font-size:10pt;color:#444;}.footer{margin-top:40px;padding-top:10px;border-top:1px solid #ccc;font-size:8.5pt;color:#666;}@media print{@page{margin:2cm;size:A4;}}</style>
+  </head><body><div class="doc">${html}</div><script>window.onload=()=>window.print();<\/script></body></html>`);
+  w.document.close();
+}
+
+function printDoc(tipo,cid){
+  const c=state.clients.find(x=>x.id===cid);
+  if(!c)return;
+  const hoje=new Date().toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'});
+  const pat=c.patologia==='Outra (especificar)'&&c.patologiaOutra?c.patologiaOutra:(c.patologia||'moléstia grave prevista na Lei nº 7.713/1988');
+
+  if(tipo==='procuracao'){
+    const quali=[
+      c.nome.toUpperCase(),
+      c.estadoCivil?c.estadoCivil.toLowerCase():'',
+      c.condicao?c.condicao.toLowerCase():'',
+      c.cpf?'inscrito(a) no CPF nº '+c.cpf:'',
+      c.rg?'RG nº '+c.rg+(c.rgOrgao?' '+c.rgOrgao:''):'',
+      c.matricula?'matrícula/benefício nº '+c.matricula:'',
+      (c.endereco||c.cidade||c.cep)?'residente e domiciliado(a) '+(c.endereco?'na '+c.endereco:'')+(c.cidade?', '+c.cidade:'')+(c.cep?', CEP nº '+c.cep:''):'',
+    ].filter(Boolean).join(', ')+'.';
+
+    openWin(`
+      <div class="hdr-logos">
+        <div class="logo-box">NAVARRO RAMALHO<br><span class="logo-sub">ADVOCACIA</span></div>
+        <div class="logo-box" style="text-align:right">MARINHO CUNHA<br><span class="logo-sub">ADVOCACIA</span></div>
+      </div>
+      <h1>PROCURAÇÃO</h1>
+      <h2>OUTORGANTE:</h2>
+      <p><strong>${quali}</strong></p>
+      <h2>FINALIDADE:</h2>
+      <p>Defesa dos interesses do outorgante nas esferas administrativa e judicial, em especial, no que se refere ao reconhecimento do direito à isenção do Imposto de Renda da Pessoa Física – IRPF, prevista no art. 6º, inciso XIV, da Lei nº 7.713, de 22 de dezembro de 1988, e à respectiva repetição de indébito tributário, perante os seguintes órgãos ou instâncias: Juizado Especial da Fazenda Pública do Distrito Federal, Juizado Especial Federal da 1ª Seção Judiciária do Distrito Federal, Vara de Fazenda Pública do Distrito Federal, Tribunal de Justiça do Distrito Federal e Territórios, Tribunal Regional Federal da 1ª Região, Tribunal Superior do Trabalho, Superior Tribunal de Justiça, Supremo Tribunal Federal, Justiça do Trabalho, bem como perante quaisquer órgãos, autarquias e entidades distritais ou federais, em especial: Instituto de Previdência dos Servidores do Distrito Federal – IPREV/DF, Instituto Nacional do Seguro Social – INSS, Receita Federal do Brasil, Procuradoria-Geral do Distrito Federal – PGDF, Procuradoria-Geral da Fazenda Nacional – PGFN e Secretaria de Estado de Saúde do Distrito Federal.</p>
+      <p>Pelo presente instrumento particular de procuração, o outorgante acima qualificado nomeia e constitui seus bastantes procuradores, judicial e extrajudicialmente:</p>
+      <div class="outorgado-item"><p>• <strong>NAVARRO RAMALHO SOCIEDADE INDIVIDUAL DE ADVOCACIA</strong>, inscrita na OAB/DF sob nº 4115/17 – R.S., CNPJ nº 29.364.101/0001-23, neste ato representada por seu sócio o advogado <strong>Dyogo César Navarro Ramalho</strong>, brasileiro, casado, inscrito na OAB/DF nº 51.352, CPF nº 037.251.121-00, com escritório no SHN, Quadra 01, Bloco F, Sala 108, Parte "B", Edifício Vision Work &amp; Live, CEP 70.701-000;</p></div>
+      <div class="outorgado-item"><p>• <strong>MARINHO CUNHA SOCIEDADE INDIVIDUAL DE ADVOCACIA</strong>, inscrita na OAB/DF sob nº 1163426, CNPJ nº 65.553.329/0001-25, neste ato representada por seu sócio o advogado <strong>Arisvaldo Marinho Cunha</strong>, brasileiro, casado, inscrito na OAB/DF nº 74.809, CPF nº 366.809.071-87, com escritório no SHN, Quadra 01, Bloco F, Sala 108, Parte "C", Edifício Vision Work &amp; Live, CEP 70.701-000;</p></div>
+      <div class="outorgado-item"><p>• e a advogada <strong>Anna Paula Arruda Figueiredo Costa de Souza</strong>, brasileira, casada, inscrita na OAB/DF nº 53.400, CPF nº 036.625.121-06, com escritório no SHN, Quadra 01, Bloco F, Sala 108, Parte "B", Edifício Vision Work &amp; Live, CEP 70.701-000.</p></div>
+      <h2>PODERES:</h2>
+      <p>Confere aos outorgados plenos e gerais poderes para o foro em geral, nos termos do art. 105 do Código de Processo Civil, inclusive os poderes da cláusula <em>ad judicia e extra judicia</em>, podendo especificamente: propor ações, apresentar defesas, interpor recursos e acompanhar processos judiciais e administrativos em todas as instâncias; formular requerimentos administrativos, especialmente voltados ao reconhecimento da isenção do Imposto de Renda Pessoa Física, prevista no art. 6º, inciso XIV, da Lei nº 7.713, de 22 de dezembro de 1988, e à respectiva repetição de indébito tributário; praticar todos os atos necessários ao regular andamento dos feitos, incluindo apresentação de documentos, requerimento de diligências e manifestação em audiências; transigir, confessar, desistir, renunciar direitos e firmar acordos, tanto na esfera judicial quanto extrajudicial; receber citação, intimação e notificação, inclusive em nome do outorgante, receber e dar quitação de valores devidos ao outorgante; levantar valores, inclusive por meio de Requisições de Pequeno Valor (RPV) e precatórios, podendo para tanto movimentar e realizar depósitos em conta bancária indicada pelo outorgante; requerer a expedição de alvarás e autorizar créditos em conta bancária; ratificar todos os atos já praticados em nome do outorgante que se mostrem pertinentes ao objeto do presente mandato; substabelecer, com ou sem reserva de poderes, a outros profissionais da advocacia.</p>
+      <p>O presente instrumento de mandato é outorgado para todos os fins de direito, abrangendo todos os atos necessários ao fiel cumprimento de sua finalidade, tanto na esfera judicial quanto administrativa, em qualquer instância ou grau de jurisdição.</p>
+      <p style="text-align:center;margin-top:32px">Brasília-DF, ${hoje}.</p>
+      <div class="sig-area"><div class="sig"><div class="sig-line">&nbsp;</div><strong>${c.nome}</strong><br><small>CPF: ${c.cpf}<br>Assinatura do Outorgante</small></div></div>
+      <div class="footer">SHN, QUADRA 01, BLOCO F, VISION H.PLUS, SALA 108 &nbsp;|&nbsp; CEP: 70.701-000 &nbsp;|&nbsp; TEL: ${TEL_COMUM} &nbsp;|&nbsp; contato@navarroramalho.com.br &nbsp;|&nbsp; www.navarroramalho.com.br</div>`);
+
+  } else {
+    const fp=c.escritorio==='marinho'?MARINHO:NAVARRO;
+    openWin(`
+      <div class="hdr-logos">
+        <div class="logo-box">NAVARRO RAMALHO<br><span class="logo-sub">ADVOCACIA</span></div>
+        <div class="logo-box" style="text-align:right">MARINHO CUNHA<br><span class="logo-sub">ADVOCACIA</span></div>
+      </div>
+      <h1>CONTRATO DE PRESTAÇÃO DE SERVIÇOS ADVOCATÍCIOS</h1>
+      <p>Pelo presente instrumento particular, as partes abaixo qualificadas firmam entre si o presente contrato de prestação de serviços advocatícios, que se regerá pelas cláusulas e condições a seguir estabelecidas:</p>
+      <h2>Cláusula Primeira — Das Partes</h2>
+      <p><strong>CONTRATANTE:</strong> ${c.nome.toUpperCase()}, ${c.estadoCivil?c.estadoCivil.toLowerCase()+',':''} portador(a) do RG nº ${c.rg||'______'}${c.rgOrgao?' '+c.rgOrgao:''}, inscrito(a) no CPF sob o nº ${c.cpf}, residente e domiciliado(a) em ${c.endereco||'______'}${c.cidade?', '+c.cidade:''}${c.cep?', CEP '+c.cep:''}.</p>
+      <p><strong>CONTRATADO(A):</strong> <strong>${fp.nome}</strong>, inscrita na ${fp.oab}, CNPJ nº ${fp.cnpj}, com sede no SHN, Quadra 01, Bloco F, Sala 108, ${fp.sala}, Edifício Vision Work &amp; Live, CEP 70.701-000, Brasília/DF, neste ato representada por seu sócio o advogado <strong>${fp.adv}</strong>, ${fp.advQuali}, inscrito na ${fp.advOab}, CPF nº ${fp.advCpf}.</p>
+      <h2>Cláusula Segunda — Do Objeto</h2>
+      <p>O presente contrato tem por objeto a prestação de serviços advocatícios especializados para representação do(a) CONTRATANTE no requerimento administrativo e/ou ação judicial visando ao reconhecimento do direito à <strong>isenção do Imposto de Renda da Pessoa Física — IRPF</strong> sobre os proventos de <strong>${c.condicao||'aposentadoria/pensão'}</strong> percebidos junto a ${c.orgao||'______'}, nos termos do art. 6º, inciso XIV, da Lei nº 7.713, de 22 de dezembro de 1988, em razão de <strong>${pat}</strong>${c.cid?' (CID: '+c.cid+')':''}, e à respectiva repetição de indébito tributário.</p>
+      <h2>Cláusula Terceira — Dos Honorários Advocatícios</h2>
+      <p>Pelos serviços ora contratados, o(a) CONTRATANTE pagará ao(à) CONTRATADO(A):</p>
+      <p><strong>(i) Honorários iniciais:</strong> R$ ${c.honInicial||'______,00'}, devidos no ato da assinatura do presente instrumento, de natureza não reembolsável;</p>
+      <p><strong>(ii) Honorários de êxito:</strong> ${c.honExito||'______%'} sobre o valor total das diferenças apuradas, reembolsadas ou reconhecidas em favor do(a) CONTRATANTE em decorrência do êxito na demanda.${c.honObs?' '+c.honObs:''}</p>
+      <h2>Cláusula Quarta — Das Obrigações do(a) Contratante</h2>
+      <p>O(A) CONTRATANTE obriga-se a: (i) fornecer todos os documentos solicitados em tempo hábil; (ii) comunicar qualquer alteração de endereço, dados pessoais ou situação funcional; (iii) comparecer quando devidamente convocado(a); (iv) efetuar os pagamentos nos prazos ajustados.</p>
+      <h2>Cláusula Quinta — Das Disposições Gerais</h2>
+      <p>O presente contrato é regido pela Lei nº 8.906/1994 (Estatuto da Advocacia) e pelo Código de Ética e Disciplina da OAB. As partes elegem o Foro da Comarca de Brasília/DF para dirimir eventuais controvérsias, com renúncia a qualquer outro.</p>
+      <p style="text-align:center;margin-top:32px">Brasília/DF, ${hoje}.</p>
+      <div style="display:flex;justify-content:space-between;margin-top:52px">
+        <div class="sig" style="width:46%"><div class="sig-line">&nbsp;</div><strong>${c.nome}</strong><br><small>CPF: ${c.cpf}<br>CONTRATANTE</small></div>
+        <div class="sig" style="width:46%"><div class="sig-line">&nbsp;</div><strong>${fp.adv}</strong><br><small>${fp.advOab} | CPF: ${fp.advCpf}<br>CONTRATADO(A) — ${fp.nome}</small></div>
+      </div>
+      <div style="margin-top:40px;font-size:10pt"><p style="text-align:center;margin-bottom:24px">Testemunhas:</p>
+        <div style="display:flex;justify-content:space-around">
+          <div style="text-align:center"><div style="border-top:1px solid #000;width:220px;margin:0 auto 6px"></div>Nome / CPF</div>
+          <div style="text-align:center"><div style="border-top:1px solid #000;width:220px;margin:0 auto 6px"></div>Nome / CPF</div>
+        </div>
+      </div>
+      <div class="footer">SHN, QUADRA 01, BLOCO F, VISION H.PLUS, SALA 108 &nbsp;|&nbsp; CEP: 70.701-000 &nbsp;|&nbsp; TEL: ${TEL_COMUM} &nbsp;|&nbsp; contato@navarroramalho.com.br</div>`);
+  }
+}
+
+// ── RELATÓRIO ─────────────────────────────────────────────────
+function renderRelatorio(){
+  const cs=state.clients;
+  const byPat={};
+  cs.forEach(c=>{const p=c.patologia||'Não informada';byPat[p]=(byPat[p]||0)+1;});
+  const patRows=Object.entries(byPat).sort((a,b)=>b[1]-a[1])
+    .map(([p,n])=>`<tr><td style="padding:7px 10px;border-bottom:1px solid #f0f0f0">${p}</td><td style="padding:7px 10px;text-align:center;border-bottom:1px solid #f0f0f0;font-weight:700">${n}</td></tr>`).join('');
+  const allRows=cs.sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt-BR')).map(c=>{
+    const docsOk=Object.values(c.documentos||{}).filter(Boolean).length;
+    const vl=c.viabilidade==='viavel'?'✓ Viável':c.viabilidade==='inviavel'?'✗ Inviável':'⏳ Analisar';
+    const el=c.escritorio==='marinho'?'Marinho Cunha':'Navarro Ramalho';
+    const pat=c.patologia==='Outra (especificar)'&&c.patologiaOutra?c.patologiaOutra:(c.patologia||'—');
+    return `<tr style="cursor:pointer" onclick="viewClient('${c.id}')">
+      <td style="padding:8px 10px;border-bottom:1px solid #f0f0f0">${c.nome||'—'}</td>
+      <td style="padding:8px 10px;border-bottom:1px solid #f0f0f0;font-size:12px">${el}</td>
+      <td style="padding:8px 10px;border-bottom:1px solid #f0f0f0;font-size:12px">${c.condicao||'—'}</td>
+      <td style="padding:8px 10px;border-bottom:1px solid #f0f0f0;font-size:12px">${pat}</td>
+      <td style="padding:8px 10px;border-bottom:1px solid #f0f0f0;text-align:center;font-size:12px">${vl}</td>
+      <td style="padding:8px 10px;border-bottom:1px solid #f0f0f0;text-align:center;font-size:12px">${docsOk}/${DOCS_CFG.length}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('relatorio-container').innerHTML=`
+    <div class="stats" style="grid-template-columns:repeat(3,1fr)">
+      <div class="stat-card"><div class="stat-num">${cs.length}</div><div class="stat-label">Total</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:#28a745">${cs.filter(c=>c.viabilidade==='viavel').length}</div><div class="stat-label">Casos Viáveis</div></div>
+      <div class="stat-card"><div class="stat-num" style="color:#856404">${cs.filter(c=>c.viabilidade==='pendente').length}</div><div class="stat-label">Em Análise</div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card"><div class="section-title">Por Escritório</div>
+        <div style="display:flex;gap:12px">
+          <div style="flex:1;padding:14px;background:#f0f4ff;border-radius:8px;text-align:center"><div style="font-size:26px;font-weight:700;color:#084298">${cs.filter(c=>c.escritorio==='marinho').length}</div><div style="font-size:11px;color:#555;margin-top:4px">Marinho Cunha</div></div>
+          <div style="flex:1;padding:14px;background:#f5f0ff;border-radius:8px;text-align:center"><div style="font-size:26px;font-weight:700;color:#432874">${cs.filter(c=>c.escritorio==='navarro').length}</div><div style="font-size:11px;color:#555;margin-top:4px">Navarro Ramalho</div></div>
+        </div>
+      </div>
+      <div class="card"><div class="section-title">Por Patologia</div>
+        <table style="width:100%;border-collapse:collapse;font-size:13px">${patRows||'<tr><td style="color:#aaa;padding:8px">Nenhum dado</td></tr>'}</table>
+      </div>
+    </div>
+    <div class="card"><div class="section-title">Todos os Clientes</div>
+      <table style="width:100%;border-collapse:collapse;font-size:13px">
+        <thead><tr style="background:#1a2744;color:#fff">
+          <th style="padding:9px 10px;text-align:left">Nome</th>
+          <th style="padding:9px 10px;text-align:left">Escritório</th>
+          <th style="padding:9px 10px;text-align:left">Condição</th>
+          <th style="padding:9px 10px;text-align:left">Patologia</th>
+          <th style="padding:9px 10px;text-align:center">Viabilidade</th>
+          <th style="padding:9px 10px;text-align:center">Docs</th>
+        </tr></thead>
+        <tbody>${allRows||'<tr><td colspan="6" style="text-align:center;padding:20px;color:#aaa">Nenhum cliente cadastrado</td></tr>'}</tbody>
+      </table>
+    </div>`;
+}
+</script>
+</body>
+</html>
